@@ -208,12 +208,13 @@ textarea.code{min-height:160px;font-family:ui-monospace,Consolas,monospace;font-
 .bar.two>i{border-radius:0}
 .verdict{border-color:var(--accent)}
 details>summary{cursor:pointer}
+select[data-who]{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600;min-height:36px;min-width:92px}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <div class="ttl"><h1>Casinha</h1><div class="dt" id="dt"></div></div>
+    <div class="ttl"><h1 id="ttl">Casinha</h1><div class="dt" id="dt"></div></div>
     <div class="me" id="me" role="group" aria-label="Quem está usando"></div>
   </header>
   <main id="view"><div class="loading"><div class="big">Carregando…</div>Buscando os dados da casa.</div></main>
@@ -399,6 +400,10 @@ function afterLoad(canSave=true){
     roomTasks(T).forEach(t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push(t)});
     S.cfg.roomsV=1;S.cfg.heavyV=1;save('tasks');save('misc');
   }
+  if(canSave&&S.cfg&&!S.cfg.lavV){
+    roomTasks(T).filter(t=>t.room==='lavanderia').forEach(t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push(t)});
+    S.cfg.lavV=1;save('tasks');save('misc');
+  }
   if(checkStock()&&canSave)save('shop');
 }
 function askMe(){
@@ -435,8 +440,8 @@ function matches(t,date){
 }
 const kindOf=t=>t.kind==='pesada'?'pesada':'simples';
 function nextDate(t){for(let i=0;i<=62;i++){const d=addDays(T,i);if(matches(t,d))return d}return null}
-const ROOMS={banheiro:'Banheiro',sala:'Sala',cozinha:'Cozinha',quarto1:'Quarto 1',escritorio:'Escritório',geral:'Geral'};
-const ROOM_ORDER=['banheiro','sala','cozinha','quarto1','escritorio','geral'];
+const ROOMS={banheiro:'Banheiro',sala:'Sala',cozinha:'Cozinha',quarto1:'Quarto 1',escritorio:'Escritório',lavanderia:'Lavanderia',geral:'Geral'};
+const ROOM_ORDER=['banheiro','sala','cozinha','quarto1','escritorio','lavanderia','geral'];
 const roomOf=t=>ROOMS[t.room]?t.room:'geral';
 const OLD_CASA_IDS=['t_louca','t_lixo','t_aspirar','t_pano','t_cama','t_banheiro','t_vidros','t_geladeira','t_armarios','t_moveis'];
 function roomTasks(t0){
@@ -472,7 +477,10 @@ function roomTasks(t0){
     h('r_q1_guarda','Organizar o guarda-roupa','quarto1','rot',60,12),
     h('r_q1_colchao','Aspirar colchão e lavar edredom','quarto1','rot',40,26),
     h('r_esc_gav','Organizar gavetas, papéis e cabos','escritorio','a',40,15),
-    h('r_esc_jan','Limpar a janela do escritório','escritorio','a',20,2)
+    h('r_esc_jan','Limpar a janela do escritório','escritorio','a',20,2),
+    d('r_lav_estender','Estender e recolher a roupa','lavanderia','rot','weekly',[1,4],15,1),
+    d('r_lav_pano','Passar pano na lavanderia','lavanderia','rot','weekly',[6],10,1),
+    h('r_lav_maq','Limpar a máquina de lavar','lavanderia','rot',30,9)
   ];
 }
 const doneMap=()=>{const m={};S.done.forEach(d=>{m[d.k]=d});return m};
@@ -686,7 +694,9 @@ function drawMe(){
 function render(){
   T=ymd(new Date());ROT=null;
   if(READY&&S.cfg&&!S.cfg.rotFrom){S.cfg.rotFrom=monday(T);save('misc')}
-  $('#dt').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  const sec=NAV.find(n=>n[3].includes(UI.tab));
+  $('#ttl').textContent=sec?sec[1]:'Casinha';
+  $('#dt').textContent='Casinha · '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
   drawMe();
   const od=READY?overdue():[];const mineN=od.filter(o=>o.who===me()).length;
   try{document.title=(mineN?`(${mineN}) `:'')+'Casinha'}catch(e){}
@@ -905,7 +915,8 @@ function vAgenda(){
 
 function vMais(){
   const s=UI.sub.mais;
-  let h=subNav('mais',[['equilibrio','Resumo'],['acompanhar','Acompanhar'],['tabela','Tarefas'],['agenda','Agenda'],['historico','Histórico'],['ajustes','Ajustes']]);
+  const prim=[['equilibrio','Resumo'],['tabela','Rotina'],['agenda','Agenda']],sec=[['acompanhar','Acompanhar'],['historico','Histórico'],['ajustes','Ajustes']],inSec=sec.find(([k])=>k===s);
+  let h=`<div class="chips" role="group">${prim.map(([k,l])=>`<button class="fchip ${s===k?'on':''}" data-act="sub" data-g="mais" data-s="${k}">${l}</button>`).join('')}<button class="fchip ${inSec?'on':''}" data-act="submore" aria-expanded="${!!UI.subMore}">${inSec?inSec[1]:'Outros'} ▾</button></div>${UI.subMore?`<div class="chips" role="group">${sec.map(([k,l])=>`<button class="fchip ${s===k?'on':''}" data-act="sub" data-g="mais" data-s="${k}">${l}</button>`).join('')}</div>`:''}`;
   if(s==='equilibrio'){
     const st=stats(UI.period),tl=st.a.l+st.b.l;
     const pl=planned(7),pt=pl.a+pl.b;
@@ -1042,11 +1053,13 @@ function vTabela(){
   const rows=[...S.tasks].sort((a,b)=>(b.on-a.on)||a.group.localeCompare(b.group)||roomOf(a).localeCompare(roomOf(b))||a.name.localeCompare(b.name));
   const sel=t=>`<select data-who="${t.id}" aria-label="Responsável por ${esc(t.name)}" style="min-width:92px"><option value="rot" ${t.who==='rot'?'selected':''}>Revezar</option><option value="a" ${t.who==='a'?'selected':''}>${esc(pname('a'))}</option><option value="b" ${t.who==='b'?'selected':''}>${esc(pname('b'))}</option></select>`;
   const pl=planned(7),pt=pl.a+pl.b;
-  return `<div class="sec"><h2>Tarefas</h2></div>
-  <section class="card stack"><div class="small muted">Esta é a lista que alimenta a distribuição. Cada linha define quem faz, com que frequência e quanto pesa. O responsável pode ser uma pessoa fixa ou “Revezar”, e nesse caso o app escolhe quem está com menos carga. Para mudar uma data específica, toque no nome na tela Hoje.</div>
+  return `<div class="sec"><h2>Rotina</h2></div>
+  <section class="card stack"><div class="small muted">Define quem faz, quando e quanto pesa.</div>
+  <details class="small muted"><summary>Como funciona</summary><div style="margin-top:4px">Cada linha define quem faz, com que frequência e quanto pesa. O responsável pode ser uma pessoa fixa ou “Revezar”, e nesse caso o app escolhe quem está com menos carga. Para mudar uma data específica, toque no nome na tela Hoje.</div></details>
+  <div class="bar two"><i style="width:${pt?Math.round(pl.a/pt*100):0}%;background:var(--pa)"></i><i style="width:${pt?100-Math.round(pl.a/pt*100):0}%;background:var(--pb)"></i></div>
   <div class="small">Próximos 7 dias: <b>${esc(pname('a'))}</b> ${pt?Math.round(pl.a/pt*100):0}% · <b>${esc(pname('b'))}</b> ${pt?Math.round(pl.b/pt*100):0}%</div>
   <div class="grid2"><button class="btn pri" data-act="tasknew" data-g="casa" data-kind="simples" data-room="geral">+ Tarefa da casa</button><button class="btn" data-act="tasknew" data-g="gatos" data-kind="simples">+ Tarefa dos gatos</button></div></section>
-  <section class="card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px"><thead><tr style="text-align:left;color:var(--muted)"><th style="padding:10px 12px">Tarefa</th><th>Onde</th><th>Frequência</th><th>Min</th><th>Esforço</th><th>Quem faz</th><th>Ativa</th></tr></thead><tbody>${rows.map(t=>`<tr style="border-top:1px solid var(--line);${t.on?'':'opacity:.55'}"><td style="padding:8px 12px"><button style="border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:600;text-align:left" data-act="taskedit" data-id="${t.id}">${esc(t.name)}${kindOf(t)==='pesada'?' <span class="pill warn">pesada</span>':''}</button></td><td>${esc(t.group==='casa'?ROOMS[roomOf(t)]:'Gatos')}</td><td>${esc(RECS[t.rec]||t.rec)}${t.times>1?` (${t.times}x)`:''}</td><td class="tabnum">${t.mins}</td><td>${esc(EFF[t.eff])}</td><td>${sel(t)}</td><td><button class="sw ${t.on?'on':''}" data-act="taskon" data-id="${t.id}" role="switch" aria-checked="${t.on}" aria-label="Ativar ${esc(t.name)}"></button></td></tr>`).join('')}</tbody></table></section>`;
+  <section class="card" style="padding:0 14px">${rows.map((t,i)=>`<div class="row" style="${i?'':'border-top:0;'}${t.on?'':'opacity:.55'}"><button class="rb" style="border:0;background:none;text-align:left;padding:0;color:inherit;min-width:0" data-act="taskedit" data-id="${t.id}"><div class="rt">${esc(t.name)}${kindOf(t)==='pesada'?' <span class="pill warn">pesada</span>':''}</div><div class="rs">${esc(t.group==='casa'?ROOMS[roomOf(t)]:'Gatos')} · ${esc(RECS[t.rec]||t.rec)}${t.times>1?` (${t.times}x)`:''} · ${t.mins} min${kindOf(t)==='pesada'?'':' · '+esc(EFF[t.eff])}</div></button>${sel(t)}<button class="sw ${t.on?'on':''}" data-act="taskon" data-id="${t.id}" role="switch" aria-checked="${t.on}" aria-label="Ativar ${esc(t.name)}"></button></div>`).join('')}</section>`;
 }
 
 /* ---------- formulários específicos ---------- */
@@ -1783,7 +1796,8 @@ const ACT={
   setme:(d)=>{UI.meOpen=false;ME=d.id;try{localStorage.setItem('casa13_me',ME)}catch(e){}if(!$('#modal').hidden&&!MF)closeModal();render()},
   tab:(d)=>{UI.tab=d.t;render();window.scrollTo(0,0)},
   go:(d)=>{UI.tab=d.t;UI.sub[d.t]=d.sub;render();window.scrollTo(0,0)},
-  sub:(d)=>{UI.sub[d.g]=d.s;render()},
+  sub:(d)=>{UI.sub[d.g]=d.s;UI.subMore=false;render()},
+  submore:()=>{UI.subMore=!UI.subMore;render()},
   filter:(d)=>{UI.filter=d.f;render()},
   toggle:(d)=>toggleOcc(d.k),
   assign:(d)=>assignForm(d.k),
