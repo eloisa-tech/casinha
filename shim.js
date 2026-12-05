@@ -84,5 +84,7 @@
   };
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    var hadSW = !!navigator.serviceWorker.controller, swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !swReloaded) { swReloaded = true; location.reload(); } });
   }
 })();
