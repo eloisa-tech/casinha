@@ -242,7 +242,7 @@ const ICON={
 };
 
 /* ---------- estado ---------- */
-const DOCS={meals:['plan','dishes','pantry'],tasks:['tasks','tnotes'],cats:['cats'],shop:['shop','stock'],done:['done','over'],misc:['cfg','bills','inc'],fin:['tx','fincfg']};
+const DOCS={meals:['plan','dishes','pantry'],tasks:['tasks','tnotes'],cats:['cats'],shop:['shop','stock'],done:['done','over'],misc:['cfg','bills','inc'],fin:['tx','fincfg','acc']};
 let S=seed();
 let UI={tab:'hoje',sub:{gatos:'gatos',mais:'equilibrio',casa:'simples',refeicoes:'cardapio',contas:'painel'},filter:'todas',calMode:'mes',calMonth:T.slice(0,7),calSel:T,calPerson:'todos',period:7};
 let ME=null; try{ME=localStorage.getItem('casa13_me')}catch(e){}
@@ -291,7 +291,7 @@ function seed(){
     cfg:{people:[{id:'a',name:'Pessoa 1'},{id:'b',name:'Pessoa 2'}],sample:true,heavyV:1,roomsV:1},
     tasks,cats,stock,bills,
     shop:[{id:'sh1',name:'Sabão em pó',cat:'Limpeza',done:false},{id:'sh2',name:'Papel toalha',cat:'Casa',done:false}],
-    done:[],over:{},inc:[],tx:[],fincfg:{rules:[],budgets:{}},tnotes:{},plan:{marmitas:10,items:[]},pantry:[],
+    done:[],over:{},inc:[],tx:[],acc:[],fincfg:{rules:[],budgets:{}},tnotes:{},plan:{marmitas:10,items:[]},pantry:[],
     dishes:[
       {id:'d_frango',name:'Frango grelhado com arroz e feijão',ing:'Peito de frango - 120 g\nArroz - 80 g\nFeijão - 70 g\nBrócolis - 60 g',notes:''},
       {id:'d_macarrao',name:'Macarrão com carne moída',ing:'Macarrão - 90 g\nCarne moída - 100 g\nMolho de tomate - 80 ml\nCebola - 20 g',notes:''},
@@ -1432,11 +1432,14 @@ function doImport(){
 /* telas */
 function vContas(){
   const s=UI.sub.contas;
-  const nav=subNav('contas',[['painel','Painel'],['lanc','Lançamentos'],['importar','Importar'],['vencimentos','Vencimentos']]);
+  const nav=subNav('contas',[['painel','Painel'],['lanc','Lançamentos'],['acertos','Acertos'],['importar','Importar'],['vencimentos','Vencimentos']]);
+  if(s==='acertos')return nav+vAcertos();
   if(s==='vencimentos')return nav+vBills();
   if(s==='importar')return nav+vImportar();
   if(s==='lanc')return nav+vLanc();
-  return nav+vPainel();
+  const bal=accBal(),pend=(S.acc||[]).filter(x=>!x.done).length;
+  const sum=pend?`<button class="banner info" style="width:100%;text-align:left" data-act="sub" data-g="contas" data-s="acertos"><b>${pend} ${pend===1?'acerto pendente':'acertos pendentes'}.</b> ${esc(accLine(bal))}. Toque para ver.</button>`:'';
+  return nav+sum+vPainel();
 }
 function monthNav(m){
   return `<div class="pgrp"><button class="ghost sm" data-act="fshift" data-n="-1" aria-label="Mês anterior">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">${mfull(m)}</b><button class="ghost sm" data-act="fshift" data-n="1" aria-label="Próximo mês">›</button></div>`;
@@ -1548,6 +1551,47 @@ function txForm(id){
     save('fin');render();
   }});
 }
+
+/* acertos de contas entre os dois */
+function accBal(){
+  let a=0;(S.acc||[]).filter(x=>!x.done).forEach(x=>{const o=x.split==='full'?x.amount:x.amount/2;a+=x.by==='a'?o:-o});
+  return Math.round(a*100)/100;
+}
+function accLine(bal){
+  if(!bal)return 'Está tudo certo entre vocês';
+  const dev=bal>0?'b':'a',rec=bal>0?'a':'b';
+  return `${pname(dev)} deve ${fmtBRL(Math.abs(bal))} a ${pname(rec)}`;
+}
+function accRow(x,done){
+  const o=x.split==='full'?x.amount:x.amount/2;
+  return `<div class="row"><button class="rb" style="border:0;background:none;text-align:left;padding:0;color:inherit" data-act="accedit" data-id="${x.id}"><div class="rt">${esc(x.desc)}</div><div class="rs">${esc(fdate(x.date))} · ${esc(pname(x.by))} pagou ${esc(fmtBRL(x.amount))} · ${x.split==='full'?'valor inteiro de '+esc(pname(other(x.by))):'meio a meio'}${x.note?' · '+esc(x.note):''}</div><div style="margin-top:4px"><span class="pill ${done?'good':'warn'}">${done?'acertado '+esc(fdate(x.doneAt||x.date)):esc(pname(other(x.by)))+' deve '+esc(fmtBRL(o))}</span></div></button><button class="${done?'ghost':'btn pri'} sm" data-act="accdone" data-id="${x.id}">${done?'Desfazer':'Acertado'}</button></div>`;
+}
+function vAcertos(){
+  const acc=S.acc||[],open=acc.filter(x=>!x.done).sort((a,b)=>b.date.localeCompare(a.date)),done=acc.filter(x=>x.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,15);
+  const bal=accBal();
+  return `<section class="card stack"><h2>Acertos</h2><p class="muted small" style="margin:0">Contas extras que um pagou e que precisam ser divididas ou devolvidas. Cadastre o gasto, diga quem pagou e como dividir, e o app mostra quem deve quanto.</p>
+  <div class="tile"><span class="small muted">Saldo pendente</span><b class="big" style="font-size:20px;line-height:1.25">${esc(accLine(bal))}</b></div>
+  ${open.length?`<button class="btn" data-act="accall">Marcar tudo como acertado</button>`:''}</section>
+  <section class="card"><b>Pendentes</b>${open.length?open.map(x=>accRow(x,false)).join(''):'<div class="empty">Nada pendente.</div>'}</section>
+  <button class="add" data-act="accnew">+ Novo acerto</button>
+  ${done.length?`<section class="card"><b>Já acertados</b>${done.map(x=>accRow(x,true)).join('')}</section>`:''}`;
+}
+function accForm(id){
+  const x=id?S.acc.find(a=>a.id===id):{id:uid(),desc:'',amount:null,by:me(),split:'half',date:T,note:'',done:false};const isNew=!id;
+  const ppl=S.cfg.people.map(p=>({v:p.id,l:p.name}));
+  form({title:isNew?'Novo acerto':'Editar acerto',del:isNew?null:()=>{S.acc=S.acc.filter(a=>a.id!==x.id);save('fin');render()},fields:[
+    {id:'desc',label:'O que foi',value:x.desc,req:true,full:true},
+    {id:'amount',label:'Valor total (R$)',type:'number',step:'0.01',value:x.amount,req:true},
+    {id:'date',label:'Data',type:'date',value:x.date,req:true},
+    {id:'by',label:'Quem pagou',type:'select',value:x.by,options:ppl},
+    {id:'split',label:'Como dividir',type:'select',value:x.split,options:[{v:'half',l:'Meio a meio'},{v:'full',l:'A outra pessoa deve o valor inteiro'}]},
+    {id:'note',label:'Observação',value:x.note,full:true}
+  ],save:v=>{
+    const o={...x,desc:v.desc,amount:Math.round(v.amount*100)/100,date:v.date,by:v.by,split:v.split,note:v.note};
+    S.acc=S.acc||[];const i=S.acc.findIndex(a=>a.id===o.id);if(i>=0)S.acc[i]=o;else S.acc.push(o);
+    save('fin');render();
+  }});
+}
 function metasForm(){
   const b=S.fincfg.budgets||{};
   form({title:'Metas mensais por categoria',saveLabel:'Salvar metas',fields:FORDER.filter(c=>c!=='outros').map(c=>({id:'m_'+c,label:FC[c][0],type:'number',step:'10',value:b[c]||null,ph:'sem meta'})),save:v=>{
@@ -1595,6 +1639,9 @@ const ACT={
   impsign:(d)=>{if(UI.imp){UI.imp.exp=d.v;render()}},
   impcancel:()=>{UI.imp=null;render()},
   impgo:()=>{if(UI.imp)doImport()},
+  accnew:()=>accForm(null),accedit:(d)=>accForm(d.id),
+  accdone:(d)=>{const x=(S.acc||[]).find(a=>a.id===d.id);if(!x)return;x.done=!x.done;x.doneAt=x.done?T:null;save('fin');render()},
+  accall:()=>confirmBox('Marcar todos os acertos pendentes como acertados?',()=>{S.acc.forEach(x=>{if(!x.done){x.done=true;x.doneAt=T}});save('fin');render();toast('Tudo acertado')}),
   billnew:()=>billForm(),billedit:(d)=>billForm(d.id),
   billpay:(d)=>{const b=S.bills.find(x=>x.id===d.id);if(!b)return;const ym=T.slice(0,7);b.paid=b.paid||[];const i=b.paid.indexOf(ym);if(i>=0)b.paid.splice(i,1);else b.paid.push(ym);b.paid=b.paid.slice(-12);save('misc');render()},
   names:()=>{const a=$('#nmA').value.trim(),b=$('#nmB').value.trim();if(!a||!b){toast('Preencha os dois nomes.');return}S.cfg.people[0].name=a;S.cfg.people[1].name=b;save('misc');render();toast('Nomes salvos')},
@@ -1603,7 +1650,7 @@ const ACT={
   import:()=>{openModal(`<h2>Importar dados</h2><p class="muted small" style="margin:0">Cole o texto exportado. Isso substitui tudo o que está no app.</p><textarea class="code" id="impTxt" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)"></textarea><div class="fbtns"><span class="sp"></span><button class="btn" data-act="mclose">Cancelar</button><button class="btn pri" data-act="doimport">Importar</button></div>`)},
   doimport:()=>{try{const o=JSON.parse($('#impTxt').value);if(!o||!Array.isArray(o.tasks)||!o.cfg)throw 0;Object.keys(seed()).forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});closeModal();saveAll();render();toast('Dados importados')}catch(e){toast('Esse texto não parece uma exportação válida.')}},
   clearsample:()=>confirmBox('Remover gatos, estoque, lista de compras, contas e histórico de exemplo? As tarefas continuam.',()=>{S.cats=[];S.stock=[];S.shop=[];S.bills=[];S.inc=[];S.done=[];S.over={};S.plan={marmitas:10,items:[]};S.dishes=[];S.pantry=[];S.cfg.sample=false;saveAll();render()}),
-  wipe:()=>confirmBox('Apagar tudo, incluindo tarefas e histórico? Isso não pode ser desfeito.',()=>{const e=seed();S.tasks=[];S.cats=[];S.stock=[];S.shop=[];S.bills=[];S.inc=[];S.tx=[];S.fincfg={rules:[],budgets:{}};S.done=[];S.over={};S.tnotes={};S.plan={marmitas:10,items:[]};S.dishes=[];S.pantry=[];S.cfg={people:S.cfg.people,sample:false,heavyV:1,roomsV:1};saveAll();render()}),
+  wipe:()=>confirmBox('Apagar tudo, incluindo tarefas e histórico? Isso não pode ser desfeito.',()=>{const e=seed();S.tasks=[];S.cats=[];S.stock=[];S.shop=[];S.bills=[];S.inc=[];S.tx=[];S.acc=[];S.fincfg={rules:[],budgets:{}};S.done=[];S.over={};S.tnotes={};S.plan={marmitas:10,items:[]};S.dishes=[];S.pantry=[];S.cfg={people:S.cfg.people,sample:false,heavyV:1,roomsV:1};saveAll();render()}),
   mtotal:(d)=>{S.plan.marmitas=Math.min(60,Math.max(1,S.plan.marmitas+(+d.n)));save('meals');render()},
   mitem:(d)=>{const it=S.plan.items.find(x=>x.id===d.id);if(!it)return;it.n=Math.min(60,Math.max(1,it.n+(+d.n)));save('meals');render()},
   mrm:(d)=>{S.plan.items=S.plan.items.filter(x=>x.id!==d.id);save('meals');render()},
