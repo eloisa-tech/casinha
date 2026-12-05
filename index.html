@@ -1214,19 +1214,19 @@ const RULES={
   pets:['petz','cobasi','petlove','veterin','racao','areia higien',' pet ','pet shop','petshop','zee dog'],
   comida:['ifd*','pamonha','uber eats','ifood','rappi','restaurante','lanchonete','pizza','burger','mcdonald','subway','cafeteria',' cafe ','padaria','sorvete','outback','habib','giraffas',' bk ','starbucks','confeitaria','doceria','churrasc','sushi',' bar ','pastel','lanches','acai'],
   assinaturas:['melimais','netflix','spotify','prime video','amazon prime','disney','hbo','max.com','youtube','apple.com','apple com','google one','google storage','icloud','globoplay','deezer','paramount','crunchyroll','canva','chatgpt','openai','anthropic','claude.ai','adobe','microsoft','dropbox','gympass','wellhub'],
-  transporte:[' uber ','uberrides','autoposto','posto ','uber *','99app','99 pop','99pop','99 taxi',' posto ','shell','ipiranga','combust','estaciona','pedagio','sem parar','conectcar','metro ','cptm','bilhete unico','onibus','gasolina','petrobras','cabify','buser'],
+  transporte:[' uber ','uberrides','autoposto','granposto','deltabat','posto ','uber *','99app','99 pop','99pop','99 taxi',' posto ','shell','ipiranga','combust','estaciona','pedagio','sem parar','conectcar','metro ','cptm','bilhete unico','onibus','gasolina','petrobras','cabify','buser'],
   mercado:['sempre vale','higa atacado','coruja','mercado','supermerc','carrefour','assai','atacad','pao de acucar','hortifruti','sacolao',' dia ',' extra ','sams club','mambo','savegnago','acougue','peixaria',' feira ','condor','angeloni','zaffari','muffato','emporio'],
-  saude:['farmacia','drogaria','droga ','drogasil','raia','pague menos','pacheco','clinica','laborator','hospital','unimed','dentist','odonto','medic','psicolog','fleury','dasa'],
+  saude:['nefrocare','farmacia','drogaria','droga ','drogasil','raia','pague menos','pacheco','clinica','laborator','hospital','unimed','dentist','odonto','medic','psicolog','fleury','dasa'],
   casa:['leroy','telhanorte','casas bahia','magalu','magazine luiza','tok&stok','tok stok','ikea','madeira madeira','utilidades','tumelero','camicado','mobly','decor'],
   vestuario:['renner','c&a','riachuelo','zara','hering',' farm ','nike','adidas','marisa','centauro','netshoes','dafiti','arezzo','havaianas','lupo'],
   lazer:['cinema','cinemark','ingresso','teatro',' show ','steam','playstation','xbox','nintendo','viagem','hotel','airbnb','decolar','booking','latam','gol linhas','azul linhas','livraria','livro','kindle','sympla','eventim','parque'],
   educacao:['curso','udemy','alura','coursera','escola','faculdade','universidade','mensalidade','colegio','duolingo'],
   compras:['amazon','mercado livre','mercadolivre','shopee','aliexpress','shein','americanas','submarino','kabum','temu'],
-  servicos:[' claro ',' vivo ',' tim ',' oi ','enel','cemig','sabesp','copasa','comgas','naturgy','internet','condominio','seguro','porto seguro','tarifa','anuidade',' iof','juros','multa','encargo',' taxa','tributo','iptu','ipva']
+  servicos:['net pgto',' claro ',' vivo ',' tim ',' oi ','enel','cemig','sabesp','copasa','comgas','naturgy','internet','condominio','seguro','porto seguro','tarifa','anuidade',' iof','juros','multa','encargo',' taxa','tributo','iptu','ipva']
 };
 const MATCH_ORDER=['pets','comida','assinaturas','compras','transporte','mercado','saude','casa','vestuario','lazer','educacao','servicos'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-const PAY_RE=/pagamento (recebido|de fatura|efetuado|on ?line|fatura)|pgto fatura|pagto fatura|pag fatura|fatura paga|saldo (anterior|restante)|credito de fatura|payment received/;
+const PAY_RE=/pagamento (recebido|d[ae] fatura|efetuado|on ?line|fatura)|pgto fatura|pagto fatura|pag fatura|fatura paga|saldo (anterior|restante)|credito de fatura|payment received/;
 const fmtBRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const fmtK=n=>n>=1000?(Math.round(n/100)/10).toString().replace('.',',')+' mil':String(Math.round(n));
 const mlabel=m=>MES3[+m.slice(5)-1]+'/'+m.slice(2,4);
@@ -1336,9 +1336,63 @@ function parseOFX(text){
   });
   return out;
 }
+
+/* leitura de PDF (pdf.js, carregado só quando preciso) */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function loadPdfJs(){
+  if(window.pdfjsLib)return;
+  await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=PDFJS+'pdf.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('offline'));document.head.appendChild(sc)});
+  const w=await fetch(PDFJS+'pdf.worker.min.js').then(r=>r.text());
+  pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}));
+}
+async function pdfLines(buf){
+  await loadPdfJs();
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  const lines=[];
+  for(let n=1;n<=pdf.numPages;n++){
+    const tc=await (await pdf.getPage(n)).getTextContent();
+    const its=tc.items.filter(i=>i.str&&i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]||a.transform[4]-b.transform[4]);
+    const rows=[];let cur=null;
+    its.forEach(it=>{const y=it.transform[5];if(!cur||Math.abs(cur.y-y)>2){cur={y,w:[]};rows.push(cur)}cur.w.push(it)});
+    rows.forEach(r=>lines.push(r.w.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' ')));
+  }
+  return lines;
+}
+const BANKS=[['Mercado Pago',/mercado ?pago/i],['Nubank',/nubank|nu pagamentos/i],['Inter',/banco inter/i],['C6',/c6 bank/i],['Itaú',/ita[uú]/i],['Bradesco',/bradesco/i],['Santander',/santander/i],['Banco do Brasil',/banco do brasil/i],['Caixa',/caixa econ/i],['PicPay',/picpay/i]];
+async function parsePDF(buf){
+  const lines=await pdfLines(buf),all=lines.join('\n');
+  const bank=(BANKS.find(b=>b[1].test(all))||['Cartão'])[0];
+  let due=null,m=all.match(/Vencimento:?\s*(\d{2})\/(\d{2})\/(\d{4})/i)||all.match(/Vence em[^\d]{0,80}(\d{2})\/(\d{2})\/(\d{4})/i);
+  if(m)due={y:+m[3],m:+m[2],d:+m[1]};
+  else{const t=parse(T);due={y:t.getFullYear(),m:t.getMonth()+1,d:t.getDate()}}
+  const dueIso=`${due.y}-${pad(due.m)}-${pad(due.d)}`,ref=dueIso.slice(0,7);
+  let last4='';const rows=[];
+  lines.forEach(l=>{
+    const c=l.match(/Cart.o[^\[\d]*\[\*+(\d{4})\]/i)||l.match(/final\s+(\d{4})/i);
+    if(c)last4=c[1];
+    const x=l.match(/^(\d{2})\/(\d{2})\s+(.+?)\s+(-\s*)?R\$\s*(-?)([\d.]+,\d{2})$/);
+    if(!x)return;
+    let desc=x[3].trim();if(PAY_RE.test(norm(desc)))return;
+    const mo=+x[2];if(mo<1||mo>12)return;
+    let amt=parseMoney(x[6]);if(x[4]||x[5])amt=-amt;
+    let y=mo>due.m?due.y-1:due.y,date=`${y}-${pad(mo)}-${x[1]}`;
+    const pc=desc.match(/\s*Parcela\s+(\d+)\s+de\s+(\d+)\s*$/i);
+    if(pc){desc=desc.slice(0,pc.index).trim()+` (parcela ${pc[1]}/${pc[2]})`;if((due.m-mo+12)%12>=3)date=addDays(dueIso,-5)}
+    rows.push({date,desc,amt,card:last4?bank+' '+last4:bank,ref});
+  });
+  return {rows,bank,ref};
+}
 async function readStatement(f){
   const ext=(f.name.split('.').pop()||'').toLowerCase();
-  if(['pdf','xlsx','xls','png','jpg','jpeg'].includes(ext)){UI.imp={err:'Este formato ainda não é lido. No site ou app do banco, procure “exportar fatura” e escolha CSV ou OFX.'};render();return}
+  if(['xlsx','xls','png','jpg','jpeg'].includes(ext)){UI.imp={err:'Este formato ainda não é lido. Envie o PDF da fatura, ou exporte em CSV ou OFX no site ou app do banco.'};render();return}
+  if(ext==='pdf'){
+    let r;
+    try{r=await parsePDF(await f.arrayBuffer())}
+    catch(e){UI.imp={err:e&&e.message==='offline'?'Para ler PDF o app precisa de internet por alguns segundos. Confira a conexão e tente de novo.':'Não consegui ler esse PDF. Tente exportar a fatura em CSV ou OFX.'};render();return}
+    if(!r.rows.length){UI.imp={err:'Não encontrei lançamentos nesse PDF. Ele precisa ser a fatura em PDF original do banco, não uma foto ou digitalização. Se o problema continuar, exporte em CSV ou OFX.'};render();return}
+    UI.imp={file:f.name,fmt:'PDF',rows:r.rows,exp:'pos',multi:true,card:r.bank};
+    render();return;
+  }
   const text=decodeBuf(await f.arrayBuffer());
   const isOfx=/<OFX|<STMTTRN>/i.test(text);
   const rows=isOfx?parseOFX(text):csvToRows(parseCSV(text));
@@ -1355,17 +1409,18 @@ function impPlan(){
   const seen={};const have=new Set(S.tx.map(t=>t.h));
   const list=keep.map(r=>{
     const amount=Math.round((im.exp==='pos'?r.amt:-r.amt)*100)/100;
-    const base=[r.date,norm(r.desc),Math.round(amount*100),norm(im.card||'')].join('|');
+    const card=r.card||im.card||'';
+    const base=[r.date,norm(r.desc),Math.round(amount*100),norm(card)].join('|');
     seen[base]=(seen[base]||0)+1;
     const h=base+'#'+seen[base];
-    return {date:r.date,desc:r.desc,amount,h,dup:have.has(h),cat:autoCat(r.desc)};
+    return {date:r.date,desc:r.desc,amount,h,card,ref:r.ref,dup:have.has(h),cat:autoCat(r.desc)};
   }).filter(r=>r.amount!==0);
   return {list,skippedPay};
 }
 function doImport(){
   const im=UI.imp,plan=impPlan();
   const card=(im.card||'').trim()||'Cartão';
-  const add=plan.list.filter(r=>!r.dup).map(r=>({id:uid(),date:r.date,desc:r.desc,amount:r.amount,cat:r.cat,card,h:r.h}));
+  const add=plan.list.filter(r=>!r.dup).map(r=>({id:uid(),date:r.date,desc:r.desc,amount:r.amount,cat:r.cat,card:r.card||card,h:r.h,...(r.ref?{ref:r.ref}:{})}));
   if(!add.length){toast('Todos esses lançamentos já estavam importados.');UI.imp=null;render();return}
   S.tx=S.tx.concat(add);
   const cut=addDays(T,-460);S.tx=S.tx.filter(t=>t.date>=cut).slice(-6000);
@@ -1387,7 +1442,7 @@ function monthNav(m){
   return `<div class="pgrp"><button class="ghost sm" data-act="fshift" data-n="-1" aria-label="Mês anterior">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">${mfull(m)}</b><button class="ghost sm" data-act="fshift" data-n="1" aria-label="Próximo mês">›</button></div>`;
 }
 function vPainel(){
-  if(!S.tx.length)return `<section class="card stack"><h2>Análise de gastos</h2><p class="muted" style="margin:0">Ainda não há lançamentos. Importe a fatura do cartão em CSV ou OFX e o painel mostra para onde o dinheiro está indo.</p><button class="btn pri" data-act="sub" data-g="contas" data-s="importar">Importar fatura</button><button class="btn" data-act="txnew">Adicionar um lançamento</button></section>`;
+  if(!S.tx.length)return `<section class="card stack"><h2>Análise de gastos</h2><p class="muted" style="margin:0">Ainda não há lançamentos. Importe a fatura do cartão (PDF, CSV ou OFX) e o painel mostra para onde o dinheiro está indo.</p><button class="btn pri" data-act="sub" data-g="contas" data-s="importar">Importar fatura</button><button class="btn" data-act="txnew">Adicionar um lançamento</button></section>`;
   const m=curMonth(),tx=monthTx(m),total=sumTx(tx);
   const prevM=shiftMonth(m,-1),prev=sumTx(monthTx(prevM));
   const isCur=m===T.slice(0,7),dim=dimOf(m),days=isCur?+T.slice(8,10):dim;
@@ -1445,8 +1500,8 @@ function vLanc(){
 }
 function vImportar(){
   const im=UI.imp;
-  const how=`<section class="card stack"><h2>Importar fatura do cartão</h2><p class="muted small" style="margin:0">No site ou app do banco, exporte a fatura em <b>CSV</b> ou <b>OFX</b> e escolha o arquivo aqui. O arquivo é lido no seu aparelho e só os lançamentos são salvos: data, descrição e valor. Importar de novo o mesmo arquivo não duplica nada.</p>
-  <label class="fld"><span>Arquivo da fatura</span><input id="impFile" type="file" accept=".csv,.ofx,.txt,text/csv,text/plain"></label></section>`;
+  const how=`<section class="card stack"><h2>Importar fatura do cartão</h2><p class="muted small" style="margin:0">No site ou app do banco, baixe a fatura em <b>PDF</b> (ou exporte em <b>CSV</b> ou <b>OFX</b>) e escolha o arquivo aqui. O arquivo é lido no seu aparelho e só os lançamentos são salvos: data, descrição e valor. Importar de novo o mesmo arquivo não duplica nada.</p>
+  <label class="fld"><span>Arquivo da fatura</span><input id="impFile" type="file" accept=".pdf,.csv,.ofx,.txt,application/pdf,text/csv,text/plain"></label></section>`;
   if(!im)return how;
   if(im.err)return how+`<div class="banner bad">${esc(im.err)}</div>`;
   const plan=impPlan();const fresh=plan.list.filter(r=>!r.dup);
@@ -1455,9 +1510,10 @@ function vImportar(){
   const cards=[...new Set(S.tx.map(t=>t.card).filter(Boolean))];
   return how+`<section class="card stack"><div class="pgrp"><b>${esc(im.file)}</b><span class="pill">${im.fmt}</span></div>
   <div class="small muted">${plan.list.length} lançamentos${dates.length?' de '+esc(fdate(dates[0]))+' a '+esc(fdate(dates[dates.length-1])):''}${plan.skippedPay?`. ${plan.skippedPay} pagamentos de fatura ignorados`:''}${plan.list.length-fresh.length?`. ${plan.list.length-fresh.length} já importados`:''}.</div>
-  <label class="fld"><span>Nome do cartão</span><input id="impCard" type="text" value="${esc(im.card)}" list="cardlist" maxlength="30"><datalist id="cardlist">${cards.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist></label>
-  <div><div class="small muted" style="margin-bottom:6px;font-weight:600">Como os gastos aparecem no arquivo</div><div class="chips"><button class="fchip ${im.exp==='pos'?'on':''}" data-act="impsign" data-v="pos">Gastos são positivos</button><button class="fchip ${im.exp==='neg'?'on':''}" data-act="impsign" data-v="neg">Gastos são negativos</button></div></div>
-  <div>${plan.list.slice(0,8).map(r=>`<div class="row"><div class="rb"><div class="rt">${esc(r.desc)}</div><div class="rs">${esc(fdate(r.date))} · ${esc(FC[r.cat][0])}${r.dup?' · já importado':''}</div></div><b class="tabnum">${esc(fmtBRL(r.amount))}</b></div>`).join('')}${plan.list.length>8?`<div class="small muted" style="padding-top:6px">e mais ${plan.list.length-8}</div>`:''}</div>
+  ${im.multi?'':`<label class="fld"><span>Nome do cartão</span><input id="impCard" type="text" value="${esc(im.card)}" list="cardlist" maxlength="30"><datalist id="cardlist">${cards.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist></label>
+  <div><div class="small muted" style="margin-bottom:6px;font-weight:600">Como os gastos aparecem no arquivo</div><div class="chips"><button class="fchip ${im.exp==='pos'?'on':''}" data-act="impsign" data-v="pos">Gastos são positivos</button><button class="fchip ${im.exp==='neg'?'on':''}" data-act="impsign" data-v="neg">Gastos são negativos</button></div></div>`}
+  ${im.multi?`<div class="small muted">Cartões encontrados: ${esc([...new Set(plan.list.map(r=>r.card))].join(', '))}. Entram na fatura de ${esc(mfull(im.rows[0].ref))}.</div>`:''}
+  <div>${plan.list.slice(0,8).map(r=>`<div class="row"><div class="rb"><div class="rt">${esc(r.desc)}</div><div class="rs">${esc(fdate(r.date))} · ${esc(FC[r.cat][0])}${im.multi?' · '+esc(r.card):''}${r.dup?' · já importado':''}</div></div><b class="tabnum">${esc(fmtBRL(r.amount))}</b></div>`).join('')}${plan.list.length>8?`<div class="small muted" style="padding-top:6px">e mais ${plan.list.length-8}</div>`:''}</div>
   <div class="pgrp"><b>Total a importar</b><span class="sp"></span><b class="tabnum">${esc(fmtBRL(total))}</b></div>
   <div class="small muted">Se o total parecer errado, troque entre “positivos” e “negativos”. Dá para corrigir categorias depois, em Lançamentos.</div>
   <div class="fbtns"><button class="btn" data-act="impcancel">Cancelar</button><span class="sp"></span><button class="btn pri" data-act="impgo" ${fresh.length?'':'disabled'}>Importar ${fresh.length}</button></div></section>`;
