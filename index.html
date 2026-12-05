@@ -1212,10 +1212,10 @@ const FC={mercado:['Mercado',145],comida:['Restaurantes e delivery',25],transpor
 const FORDER=Object.keys(FC);
 const RULES={
   pets:['petz','cobasi','petlove','veterin','racao','areia higien',' pet ','pet shop','petshop','zee dog'],
-  comida:['uber eats','ifood','rappi','restaurante','lanchonete','pizza','burger','mcdonald','subway','cafeteria',' cafe ','padaria','sorvete','outback','habib','giraffas',' bk ','starbucks','confeitaria','doceria','churrasc','sushi',' bar ','pastel','lanches','acai'],
-  assinaturas:['netflix','spotify','prime video','amazon prime','disney','hbo','max.com','youtube','apple.com','apple com','google one','google storage','icloud','globoplay','deezer','paramount','crunchyroll','canva','chatgpt','openai','anthropic','claude.ai','adobe','microsoft','dropbox','gympass','wellhub'],
-  transporte:[' uber ','uber *','99app','99 pop','99pop','99 taxi',' posto ','shell','ipiranga','combust','estaciona','pedagio','sem parar','conectcar','metro ','cptm','bilhete unico','onibus','gasolina','petrobras','cabify','buser'],
-  mercado:['mercado','supermerc','carrefour','assai','atacad','pao de acucar','hortifruti','sacolao',' dia ',' extra ','sams club','mambo','savegnago','acougue','peixaria',' feira ','condor','angeloni','zaffari','muffato','emporio'],
+  comida:['ifd*','pamonha','uber eats','ifood','rappi','restaurante','lanchonete','pizza','burger','mcdonald','subway','cafeteria',' cafe ','padaria','sorvete','outback','habib','giraffas',' bk ','starbucks','confeitaria','doceria','churrasc','sushi',' bar ','pastel','lanches','acai'],
+  assinaturas:['melimais','netflix','spotify','prime video','amazon prime','disney','hbo','max.com','youtube','apple.com','apple com','google one','google storage','icloud','globoplay','deezer','paramount','crunchyroll','canva','chatgpt','openai','anthropic','claude.ai','adobe','microsoft','dropbox','gympass','wellhub'],
+  transporte:[' uber ','uberrides','autoposto','posto ','uber *','99app','99 pop','99pop','99 taxi',' posto ','shell','ipiranga','combust','estaciona','pedagio','sem parar','conectcar','metro ','cptm','bilhete unico','onibus','gasolina','petrobras','cabify','buser'],
+  mercado:['sempre vale','higa atacado','coruja','mercado','supermerc','carrefour','assai','atacad','pao de acucar','hortifruti','sacolao',' dia ',' extra ','sams club','mambo','savegnago','acougue','peixaria',' feira ','condor','angeloni','zaffari','muffato','emporio'],
   saude:['farmacia','drogaria','droga ','drogasil','raia','pague menos','pacheco','clinica','laborator','hospital','unimed','dentist','odonto','medic','psicolog','fleury','dasa'],
   casa:['leroy','telhanorte','casas bahia','magalu','magazine luiza','tok&stok','tok stok','ikea','madeira madeira','utilidades','tumelero','camicado','mobly','decor'],
   vestuario:['renner','c&a','riachuelo','zara','hering',' farm ','nike','adidas','marisa','centauro','netshoes','dafiti','arezzo','havaianas','lupo'],
@@ -1234,9 +1234,10 @@ const mfull=m=>MESES[+m.slice(5)-1]+' '+m.slice(0,4);
 function shiftMonth(m,n){const [y,mm]=m.split('-').map(Number);return ymd(new Date(y,mm-1+n,1)).slice(0,7)}
 const dimOf=m=>{const [y,mm]=m.split('-').map(Number);return new Date(y,mm,0).getDate()};
 const sumTx=a=>a.reduce((s,t)=>s+t.amount,0);
-const monthTx=m=>S.tx.filter(t=>t.date.slice(0,7)===m);
+const tmo=t=>t.ref||t.date.slice(0,7);
+const monthTx=m=>S.tx.filter(t=>tmo(t)===m);
 function curMonth(){
-  const ms=[...new Set(S.tx.map(t=>t.date.slice(0,7)))].sort();
+  const ms=[...new Set(S.tx.map(tmo))].sort();
   if(!UI.fmonth||!/^\d{4}-\d{2}$/.test(UI.fmonth))UI.fmonth=ms.length?ms[ms.length-1]:T.slice(0,7);
   return UI.fmonth;
 }
@@ -1369,7 +1370,7 @@ function doImport(){
   S.tx=S.tx.concat(add);
   const cut=addDays(T,-460);S.tx=S.tx.filter(t=>t.date>=cut).slice(-6000);
   save('fin');
-  UI.imp=null;UI.fmonth=add.map(t=>t.date.slice(0,7)).sort().pop();UI.sub.contas='painel';
+  UI.imp=null;UI.fmonth=add.map(tmo).sort().pop();UI.sub.contas='painel';
   render();toast(`${add.length} ${add.length===1?'lançamento importado':'lançamentos importados'}`);
 }
 
