@@ -784,10 +784,11 @@ const SUGG=[
   {name:'Limpar arranhadores e brinquedos',group:'gatos',cat:'gatos',rec:'monthly',days:[],mins:20,eff:1},
   {name:'Brincar com os gatos',group:'gatos',cat:'gatos',rec:'daily',days:[],mins:15,eff:1,times:2}
 ];
+const whoSel=t=>`<select data-who="${t.id}" aria-label="Responsável por ${esc(t.name)}" style="min-width:92px"><option value="rot" ${t.who==='rot'?'selected':''}>Revezar</option><option value="a" ${t.who==='a'?'selected':''}>${esc(pname('a'))}</option><option value="b" ${t.who==='b'?'selected':''}>${esc(pname('b'))}</option></select>`;
 function taskRow(t){
   return `<div class="row" style="${t.on?'':'opacity:.55'}">
     <button class="rb" style="border:0;background:none;text-align:left;padding:0" data-act="tasknote" data-id="${t.id}"><div class="rt">${esc(t.name)}</div><div class="rs">${esc(recText(t))}${noteTag(t.id)?' · '+esc(noteTag(t.id)):''}${t.on&&kindOf(t)==='pesada'&&nextDate(t)?' · próxima '+esc(fdate(nextDate(t))):''}</div></button>
-    <button class="sw ${t.on?'on':''}" data-act="taskon" data-id="${t.id}" role="switch" aria-checked="${t.on}" aria-label="Ativar ${esc(t.name)}"></button></div>`;
+    ${whoSel(t)}<button class="sw ${t.on?'on':''}" data-act="taskon" data-id="${t.id}" role="switch" aria-checked="${t.on}" aria-label="Ativar ${esc(t.name)}"></button></div>`;
 }
 function roomOwner(list){
   const w=[...new Set(list.map(t=>t.who))];
@@ -816,8 +817,7 @@ function vCasa(){
   const pl=planned(7);const tot=pl.a+pl.b;
   const intro=k==='simples'?'Rotina do dia a dia, separada por cômodo. Banheiro e escritório são só da Eloisa, o resto é dos dois, revezando.':'Faxina de vez em quando, uma por mês em cada cômodo. Aparece na tela Hoje no dia marcado.';
   return subNav('casa',[['simples','Dia a dia'],['pesada','Pesada']])+`<div class="sec"><h2>${k==='simples'?'Limpeza do dia a dia':'Limpeza pesada'}</h2><span class="sp"></span><span class="small muted">${t.length} ativas</span></div><div class="small muted" style="margin:-4px 2px 0">${intro}</div>
-  <section class="card flat"><div class="small muted" style="margin-bottom:8px">Esforço planejado para os próximos 7 dias (casa e gatos)</div>
-  <div class="prog">${['a','b'].map(id=>`<div><div class="l"><span class="chip p${id}">${esc(pname(id))}</span><span class="tabnum">${tot?Math.round(pl[id]/tot*100):0}%</span></div><div class="bar p${id}"><i style="width:${tot?Math.round(pl[id]/tot*100):0}%"></i></div></div>`).join('')}</div></section>
+   <div class="small" style="margin:0 2px 4px">Próximos 7 dias: <b>${esc(pname('a'))}</b> ${tot?Math.round(pl.a/tot*100):0}% · <b>${esc(pname('b'))}</b> ${tot?Math.round(pl.b/tot*100):0}%</div>
   ${taskList('casa',k)}`;
 }
 
@@ -915,7 +915,7 @@ function vAgenda(){
 
 function vMais(){
   const s=UI.sub.mais;
-  const prim=[['equilibrio','Resumo'],['tabela','Rotina'],['agenda','Agenda']],sec=[['acompanhar','Acompanhar'],['historico','Histórico'],['ajustes','Ajustes']],inSec=sec.find(([k])=>k===s);
+  const prim=[['equilibrio','Resumo'],['acompanhar','Acompanhar'],['agenda','Agenda']],sec=[['historico','Histórico'],['ajustes','Ajustes']],inSec=sec.find(([k])=>k===s);
   let h=`<div class="chips" role="group">${prim.map(([k,l])=>`<button class="fchip ${s===k?'on':''}" data-act="sub" data-g="mais" data-s="${k}">${l}</button>`).join('')}<button class="fchip ${inSec?'on':''}" data-act="submore" aria-expanded="${!!UI.subMore}">${inSec?inSec[1]:'Outros'} ▾</button></div>${UI.subMore?`<div class="chips" role="group">${sec.map(([k,l])=>`<button class="fchip ${s===k?'on':''}" data-act="sub" data-g="mais" data-s="${k}">${l}</button>`).join('')}</div>`:''}`;
   if(s==='equilibrio'){
     const st=stats(UI.period),tl=st.a.l+st.b.l;
@@ -940,8 +940,6 @@ function vMais(){
     <section class="card"><div class="hero">${streak()?`<div class="big">${streak()}</div><div><b>dias seguidos sem atraso</b><div class="small muted">Conta os dias em que todas as tarefas foram concluídas.</div></div>`:`<div><b>Comece sua sequência hoje</b><div class="small muted">Conclua todas as tarefas do dia para somar dias sem atraso.</div></div>`}</div></section>`;
   }else if(s==='acompanhar'){
     h+=vAcomp();
-  }else if(s==='tabela'){
-    h+=vTabela();
   }else if(s==='agenda'){
     h+=vAgenda();
   }else if(s==='historico'){
@@ -1049,18 +1047,6 @@ function vAcomp(){
   return chips+`<section class="card"><h3 style="font-size:17px;margin-bottom:6px">Carga realizada</h3><div class="prog">${['a','b'].map(id=>`<div><div class="l"><span class="chip p${id}">${esc(pname(id))}</span><span class="tabnum">${td?Math.round(r[id].loadDone/td*100):0}%</span></div><div class="bar p${id}"><i style="width:${td?Math.round(r[id].loadDone/td*100):0}%"></i></div></div>`).join('')}</div><p style="margin:10px 0 0">${esc(msg)}</p><div class="small muted" style="margin-top:6px">Pontos = minutos pesados pelo esforço (leve 1x, médio 1,5x, pesado 2x). “Atribuída” é quem estava como responsável no dia.</div></section>`+card('a')+card('b');
 }
 const RECS={daily:'Todo dia',weekly:'Semanal',biweekly:'Quinzenal',monthly:'Mensal',once:'Uma vez'};
-function vTabela(){
-  const rows=[...S.tasks].sort((a,b)=>(b.on-a.on)||a.group.localeCompare(b.group)||roomOf(a).localeCompare(roomOf(b))||a.name.localeCompare(b.name));
-  const sel=t=>`<select data-who="${t.id}" aria-label="Responsável por ${esc(t.name)}" style="min-width:92px"><option value="rot" ${t.who==='rot'?'selected':''}>Revezar</option><option value="a" ${t.who==='a'?'selected':''}>${esc(pname('a'))}</option><option value="b" ${t.who==='b'?'selected':''}>${esc(pname('b'))}</option></select>`;
-  const pl=planned(7),pt=pl.a+pl.b;
-  return `<div class="sec"><h2>Rotina</h2></div>
-  <section class="card stack"><div class="small muted">Define quem faz, quando e quanto pesa.</div>
-  <details class="small muted"><summary>Como funciona</summary><div style="margin-top:4px">Cada linha define quem faz, com que frequência e quanto pesa. O responsável pode ser uma pessoa fixa ou “Revezar”, e nesse caso o app escolhe quem está com menos carga. Para mudar uma data específica, toque no nome na tela Hoje.</div></details>
-  <div class="bar two"><i style="width:${pt?Math.round(pl.a/pt*100):0}%;background:var(--pa)"></i><i style="width:${pt?100-Math.round(pl.a/pt*100):0}%;background:var(--pb)"></i></div>
-  <div class="small">Próximos 7 dias: <b>${esc(pname('a'))}</b> ${pt?Math.round(pl.a/pt*100):0}% · <b>${esc(pname('b'))}</b> ${pt?Math.round(pl.b/pt*100):0}%</div>
-  <div class="grid2"><button class="btn pri" data-act="tasknew" data-g="casa" data-kind="simples" data-room="geral">+ Tarefa da casa</button><button class="btn" data-act="tasknew" data-g="gatos" data-kind="simples">+ Tarefa dos gatos</button></div></section>
-  <section class="card" style="padding:0 14px">${rows.map((t,i)=>`<div class="row" style="${i?'':'border-top:0;'}${t.on?'':'opacity:.55'}"><button class="rb" style="border:0;background:none;text-align:left;padding:0;color:inherit;min-width:0" data-act="taskedit" data-id="${t.id}"><div class="rt">${esc(t.name)}${kindOf(t)==='pesada'?' <span class="pill warn">pesada</span>':''}</div><div class="rs">${esc(t.group==='casa'?ROOMS[roomOf(t)]:'Gatos')} · ${esc(RECS[t.rec]||t.rec)}${t.times>1?` (${t.times}x)`:''} · ${t.mins} min${kindOf(t)==='pesada'?'':' · '+esc(EFF[t.eff])}</div></button>${sel(t)}<button class="sw ${t.on?'on':''}" data-act="taskon" data-id="${t.id}" role="switch" aria-checked="${t.on}" aria-label="Ativar ${esc(t.name)}"></button></div>`).join('')}</section>`;
-}
 
 /* ---------- formulários específicos ---------- */
 const opt=(a)=>a.map(x=>({v:x,l:x}));
