@@ -679,6 +679,19 @@ function collect(){
   }
   return v;
 }
+function dupTasks(){
+  const g={};
+  S.tasks.forEach(t=>{const k=t.group+'|'+(t.group==='casa'?roomOf(t):'')+'|'+norm(t.name);(g[k]=g[k]||[]).push(t)});
+  return Object.values(g).filter(a=>a.length>1);
+}
+function mergeDups(){
+  let n=0;
+  dupTasks().forEach(a=>{
+    const keep=[...a].sort((x,y)=>(y.on-x.on)||String(x.created||'').localeCompare(String(y.created||'')))[0];
+    a.forEach(t=>{if(t===keep)return;S.tasks=S.tasks.filter(x=>x!==t);if(S.tnotes&&S.tnotes[t.id]){if(!S.tnotes[keep.id])S.tnotes[keep.id]=S.tnotes[t.id];delete S.tnotes[t.id]}n++});
+  });
+  save('tasks');render();toast(n+(n===1?' tarefa repetida removida':' tarefas repetidas removidas'));
+}
 function confirmBox(msg,yes,back){
   openModal(`<h2>Confirmar</h2><p style="margin:0">${esc(msg)}</p><div class="fbtns"><span class="sp"></span><button class="btn" data-act="mclose">Cancelar</button><button class="btn danger" data-act="myes">Confirmar</button></div>`);
   MF={yes,back};
@@ -709,6 +722,7 @@ function render(){
   if(OFFLINE)h+='<div class="banner">Sem conexão com os dados compartilhados. O que aparece pode estar desatualizado e nada será salvo até a conexão voltar.</div>';
   if(MODE==='local')h+='<div class="banner info">Os dados ficam só neste aparelho. Para dividir com o Alec, abra o link da página já compartilhada com ele.</div>';
   if(S.cfg.sample&&UI.tab==='hoje')h+='<div class="banner info">Estoque, contas e pratos são exemplos. Em Equilíbrio > Ajustes você troca os nomes e limpa tudo para colocar os seus.</div>';
+  if(['hoje','casa','gatos'].includes(UI.tab)){const dp=dupTasks();if(dp.length)h+=`<section class="card stack"><b>Tarefas repetidas</b><div class="small muted">${dp.map(a=>esc(a[0].name)+' ('+a.length+'x)').join(', ')}</div><button class="btn" data-act="dupfix">Manter só uma de cada</button></section>`}
   const sg=SEGS.find(g=>g.some(([k])=>k===UI.tab));
   if(sg)h+=`<div class="seg" role="group">${sg.map(([k,l])=>`<button class="${UI.tab===k?'on':''}" data-act="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
   h+=({hoje:vHoje,casa:vCasa,gatos:vGatos,refeicoes:vRefeicoes,compras:vCompras,contas:vContas,mais:vMais})[UI.tab]();
@@ -1813,6 +1827,7 @@ const ACT={
   calshift:(d)=>{UI.calSel=addDays(UI.calSel,+d.n);UI.calMonth=UI.calSel.slice(0,7);render()},
   caltoday:()=>{UI.calSel=T;UI.calMonth=T.slice(0,7);render()},
   period:(d)=>{UI.period=+d.n;render()},
+  dupfix:()=>{const n=dupTasks().reduce((m,a)=>m+a.length-1,0);confirmBox(`Manter uma de cada e remover ${n} ${n===1?'tarefa repetida':'tarefas repetidas'}? O histórico do que já foi feito não muda.`,mergeDups)},
   balview:()=>{const e=document.getElementById('balcard');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},
   fmonth:(d)=>{UI.fmonth=d.m;render()},
   fshift:(d)=>{UI.fmonth=shiftMonth(curMonth(),+d.n);render()},
