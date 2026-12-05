@@ -1,5 +1,5 @@
-const CACHE='casinha-1796504582481';
-const SHELL=['./','index.html','config.js','shim.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='casinha-1796506591523';
+const SHELL=['./','index.html','config.js','shim.js','manifest.webmanifest','icon-192.png','icon-512.png','pdfjs/pdf.min.js','pdfjs/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
